@@ -29,6 +29,8 @@ urlpatterns = [
     # Include the URLs from the orders app
     path('orders/', include('orders.urls')),
     
+    path('support/', include('support.urls')),
+    
 
 
 ]

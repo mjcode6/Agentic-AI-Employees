@@ -1,8 +1,11 @@
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import render, get_object_or_404
 import json
 from django.http import JsonResponse
 import time
+
+from orders.models import Order
+from support.models import Conversation, Message
 
 # Create your views here.
 def chat(request, order_id):
@@ -13,5 +16,18 @@ def chat(request, order_id):
         if not user_message:
             return JsonResponse({'error': 'No message provided'}, status=400)
         
+        order = get_object_or_404(Order, id=order_id, user=request.user)
+        
+        conversation, created = Conversation.objects.get_or_create(user=request.user, order=order)
+        
+        Message.objects.create(conversation=conversation, role='user', content=user_message)
+        
+        # send user message and conversation to LLM
+        replay = run_support_agent(user_message, conversation.id)
+        
+        # store the LLM replay
+        Message.objects.create(conversation=conversation, role='agent', content=replay)
+
+        
         time.sleep(2)  # Simulate delay
-        return JsonResponse({"reply": "Hello! I can help you with your order."})
+        return JsonResponse({"reply": replay})

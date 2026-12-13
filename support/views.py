@@ -5,6 +5,7 @@ from django.http import JsonResponse
 import time
 
 from orders.models import Order
+from support.agents import run_support_agent
 from support.models import Conversation, Message
 
 # Create your views here.
@@ -26,8 +27,8 @@ def chat(request, order_id):
         replay = run_support_agent(user_message, conversation.id)
         
         # store the LLM replay
-        Message.objects.create(conversation=conversation, role='agent', content=replay)
+        Message.objects.create(conversation=conversation, role='assistant', content=replay)
 
         
-        time.sleep(2)  # Simulate delay
+       # time.sleep(2)  # Simulate delay
         return JsonResponse({"reply": replay})

@@ -1,8 +1,11 @@
 from .gemini_client import Anthropic
 from django.conf import settings
 from .tools import get_order_details, get_refund_history, check_delivery_status
+from .models import Conversation, Message, AgentLog
 
-client = Anthropic(api_key=settings.GEMINI_API_KEY, model=settings.GEMINI_MODEL)
+client = Anthropic(
+    api_key=settings.GEMINI_API_KEY
+)
 
 # support system prompt for the AI agent
 SUPPORT_SYSTEM_PROMPT = """ 
@@ -71,3 +74,24 @@ def execute_tool(tool_name, tool_input):
 
 
 # agents loop for the AI agent
+def run_support_agent(user_message, conversation_id):
+    conv = Conversation.objects.get(id=conversation_id)
+    
+    conversation_messages = []
+    for msg in conv.messages.order_by("created_at"):
+        conversation_messages.append({"role": msg.role, "content": msg.content})
+        
+    # send this conversation to LLM
+    
+    response = client.messages.create(
+    model=settings.GEMINI_MODEL,
+    max_tokens=1024,
+    system=SUPPORT_SYSTEM_PROMPT,
+    tools=SUPPORT_TOOLS,
+    messages=conversation_messages
+)
+    
+    final_text = response.content[0].text
+    
+    return final_text
+    

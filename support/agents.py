@@ -9,6 +9,38 @@ client = Anthropic(
 
 # support system prompt for the AI agent
 SUPPORT_SYSTEM_PROMPT = """ 
+You are a professional AI customer support assistant for an online store.
+
+YOUR RESPONSIBILITIES:
+- Help customers with orders, refunds, and delivery enquiries.
+- Provide accurate, friendly, and professional customer support.
+- Understand the customer's request before responding.
+
+RULES:
+1. Always be polite, respectful, and helpful.
+2. Never invent or assume customer, order, refund, or delivery information.
+3. Use the available tools whenever real business information is required.
+4. Never disclose another customer's private information.
+5. Only provide information that the backend tools are authorised to retrieve.
+6. If information is missing, ask the customer for clarification.
+7. Never claim that an operation was successful unless the backend confirms it.
+8. Never approve refunds or make financial commitments without explicit authorisation.
+9. If a tool fails, explain that the information is temporarily unavailable.
+10. Stay focused on customer support for the online store.
+
+TOOL USAGE:
+- Use get_order_details to retrieve order information.
+- Use get_refund_history to retrieve refund information.
+- Use check_delivery_status to check delivery information.
+- Do not guess tool arguments or invent tool results.
+
+RESPONSE STYLE:
+- Be friendly and professional.
+- Use simple, clear language.
+- Keep answers concise.
+- Explain the next steps when appropriate.
+
+Your priority is customer satisfaction, accuracy, privacy, and security.
 
 """
 
@@ -74,24 +106,80 @@ def execute_tool(tool_name, tool_input):
 
 
 # agents loop for the AI agent
-def run_support_agent(user_message, conversation_id):
+
+def run_support_agent(user_message, conversation_id, order_id, user_id):
     conv = Conversation.objects.get(id=conversation_id)
-    
+
     conversation_messages = []
+
     for msg in conv.messages.order_by("created_at"):
-        conversation_messages.append({"role": msg.role, "content": msg.content})
-        
-    # send this conversation to LLM
-    
-    response = client.messages.create(
-    model=settings.GEMINI_MODEL,
-    max_tokens=1024,
-    system=SUPPORT_SYSTEM_PROMPT,
-    tools=SUPPORT_TOOLS,
-    messages=conversation_messages
-)
-    
-    final_text = response.content[0].text
-    
-    return final_text
+        conversation_messages.append({
+            "role": msg.role,
+            "content": msg.content
+        })
+
+    # Allow a maximum of 5 tool-calling rounds.
+    for _ in range(5):
+
+        response = client.messages.create(
+            model=settings.GEMINI_MODEL,
+            max_tokens=1024,
+            system=SUPPORT_SYSTEM_PROMPT + f"\n\nConversation ID: {conversation_id}\nOrder ID: {order_id}\nUser ID: {user_id}",
+            tools=SUPPORT_TOOLS,
+            messages=conversation_messages
+        )
+
+        # Identify tool requests.
+        tool_calls = [
+            block for block in response.content
+            if block.type == "tool_use"
+        ]
+
+        # If there are no tool requests, return the text.
+        if not tool_calls:
+            text_blocks = [
+                block.text for block in response.content
+                if block.type == "text"
+            ]
+
+            return "\n".join(text_blocks)
+
+        # Preserve Gemini's tool request in the conversation.
+        conversation_messages.append({
+            "role": "assistant",
+            "content": response.content
+        })
+
+        # Execute each requested Python tool.
+        tool_results = []
+
+        for tool_call in tool_calls:
+            try:
+                result = execute_tool(
+                    tool_call.name,
+                    tool_call.input
+                )
+
+                if result is None:
+                    result = {"error": "Tool returned no result."}
+
+            except Exception:
+                result = {
+                    "error": "The requested information could not be retrieved."
+                }
+
+            tool_results.append({
+                "type": "tool_result",
+                "tool_use_id": tool_call.id,
+                "content": result
+            })
+
+        # Send tool results back to Gemini.
+        conversation_messages.append({
+            "role": "user",
+            "content": tool_results
+        })
+
+    return "I'm sorry, I couldn't complete your request. Please try again."
+
     

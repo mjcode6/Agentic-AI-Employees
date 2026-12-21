@@ -24,7 +24,7 @@ def chat(request, order_id):
         Message.objects.create(conversation=conversation, role='user', content=user_message)
         
         # send user message and conversation to LLM
-        replay = run_support_agent(user_message, conversation.id)
+        replay = run_support_agent(user_message, conversation.id, order.id, request.user.id)
         
         # store the LLM replay
         Message.objects.create(conversation=conversation, role='assistant', content=replay)

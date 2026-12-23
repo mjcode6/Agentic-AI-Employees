@@ -1,4 +1,6 @@
 from django.shortcuts import get_object_or_404, render
+
+from support.models import Conversation
 from .models import Order, RefundRequest
 from django.contrib.auth.decorators import login_required
 
@@ -16,8 +18,16 @@ def order_detail(request, order_id):
     # get refund history for the order
     refunds = RefundRequest.objects.filter(order=order)  # Get refund requests for the order, ordered by creation date
     
+    try:
+        conversation = Conversation.objects.get(user=request.user, order=order)
+        previous_messages = conversation.messages.order_by('created_at')
+    except Conversation.DoesNotExist:
+            conversation = None
+            previous_messages = []
     context = {
         'order': order,
-        'refunds': refunds
+        'refunds': refunds,
+        'conversation': conversation,
+        'previous_messages': previous_messages  
     }
     return render(request, 'order_detail.html', context)

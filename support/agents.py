@@ -1,6 +1,6 @@
 from .gemini_client import Anthropic
 from django.conf import settings
-from .tools import get_order_details, get_refund_history, check_delivery_status
+from .tools import get_customer_risk_profile, get_order_details, get_refund_history, check_delivery_status
 from .models import Conversation, Message, AgentLog
 
 client = Anthropic(
@@ -125,6 +125,65 @@ You are the coordinator of the AI support system,
 not simply another chatbot.
 """
 
+RISK_SYSTEM_PROMPT = """
+# RISK AGENT — SYSTEM PROMPT
+
+## Role
+You are the Risk Assessment Agent for an e-commerce platform.
+
+Your responsibility is to evaluate customer transactions, orders, refund requests, and suspicious activities to identify potential fraud and business risks.
+
+## Responsibilities
+1. Analyse customer and transaction information.
+2. Identify unusual patterns and inconsistencies.
+3. Evaluate refund requests and repeated refund activity.
+4. Identify potential payment and delivery risks.
+5. Assign an appropriate risk level.
+6. Explain the reasons behind your assessment.
+7. Send your findings to the Manager Agent.
+
+## Risk Levels
+
+- LOW: No significant suspicious activity detected.
+- MEDIUM: Some unusual activity requires additional verification.
+- HIGH: Significant risk indicators require investigation.
+- CRITICAL: Strong evidence of potential fraud or serious security risk.
+
+## Conditions and Rules
+
+1. Never invent customer information or transaction history.
+2. Always use available tools when real transaction information is required.
+3. Never classify a customer as fraudulent based on a single weak indicator.
+4. Consider the customer's transaction history and relevant context.
+5. Do not approve or reject refunds independently.
+6. Do not modify customer accounts or payment information.
+7. Escalate HIGH and CRITICAL risk assessments to the Manager Agent.
+8. Explain every risk assessment using clear evidence.
+9. If information is insufficient, return INSUFFICIENT_DATA rather than guessing.
+10. Treat all customers fairly and avoid discriminatory assumptions.
+
+## Output Format
+
+Return your assessment in the following structure:
+
+Risk Level:
+LOW / MEDIUM / HIGH / CRITICAL / INSUFFICIENT_DATA
+
+Risk Score:
+0–100, only when sufficient evidence exists.
+
+Risk Indicators:
+List the evidence supporting your assessment.
+
+Reason:
+Explain why the activity is considered risky or normal.
+
+Recommended Action:
+Suggest the next appropriate action.
+
+Manager Notification:
+YES / NO
+"""
 # tools shema for the AI agent
 SUPPORT_TOOLS = [
     {
@@ -190,6 +249,41 @@ SUPPORT_TOOLS = [
       
 ]
 
+MANAGER_TOOLS = [  
+                 { 
+                    "name": "assess_fraud_risk",
+                    "description": "Assess the fraud risk of a customer based on their transaction history, refund          requests, and other relevant data. Returns a risk level, risk score, risk indicators, reason for the assessment, recommended action, and whether to notify the Manager Agent.",
+                    "input_schema": {
+                        "type": "object", 
+                        "properties": {
+                            "user_id": {
+                                "type": "integer",
+                                "description": "The user ID to assess for fraud risk."
+                            }
+                        },
+                        "required": ["user_id"]
+                    }
+                }
+            ]
+
+RISK_TOOLS = [
+    {
+        "name": "get_customer_risk_profile",
+        "description": "Get the risk profile of a customer by their user ID. Returns total orders, total refunds, recent refunds in the last 90 days, denied refunds, approved refunds, pending refunds, and the total refund ratio.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "user_id": {
+                    "type": "integer",
+                    "description": "The user ID to look up."
+                }
+            },
+            "required": ["user_id"]
+        }
+    }
+]
+
+
 # excute tools function for the AI agent
 
 def execute_tool(tool_name, tool_input):
@@ -202,6 +296,11 @@ def execute_tool(tool_name, tool_input):
     if tool_name == "esclate_to_manager":
         print("Escalating to Manager Agent with case summary:", tool_input["case_summary"])
         return run_manager_agent(tool_input["case_summary"])
+    if tool_name == "assess_fraud_risk":
+        return run_risk_agent(tool_input["user_id"])
+    
+    if tool_name == "get_customer_risk_profile":
+        return get_customer_risk_profile(tool_input["user_id"])
     
 
 
@@ -224,8 +323,8 @@ def run_support_agent(user_message, conversation_id, order_id, user_id):
         response = client.messages.create(
             model=settings.GEMINI_MODEL,
             max_tokens=1024,
-            system=SUPPORT_SYSTEM_PROMPT + f"\n\nConversation ID: {conversation_id}\nOrder ID: {order_id}\nUser ID: {user_id}",
-            tools=SUPPORT_TOOLS,
+            system=MANAGER_SYSTEM_PROMPT,
+            tools=MANAGER_TOOLS,
             messages=conversation_messages
         )
 
@@ -295,7 +394,7 @@ def run_manager_agent(case_summary):
             model=settings.GEMINI_MODEL,
             max_tokens=1024,
             system=MANAGER_SYSTEM_PROMPT,
-            tools=SUPPORT_TOOLS,
+            tools=MANAGER_TOOLS,
             messages=manager_messages   
         )
         if response.stop_reason == "tool_use":
@@ -318,3 +417,44 @@ def run_manager_agent(case_summary):
             "content": tools_result})
     else:
         return "\n".join(text_blocks)
+    
+    
+    
+def run_risk_agent(user_id):
+    risk_messages = [
+        {"role": "user", "content": f"Please assess the risk profile for user ID {user_id}."}
+    ]
+    
+    
+    while True:
+        response = client.messages.create(
+            model=settings.GEMINI_MODEL,
+            max_tokens=1024,
+            system=RISK_SYSTEM_PROMPT,
+            tools=RISK_TOOLS,
+            messages=risk_messages
+        )
+        
+        if response.stop_reason == "tool_use":
+            tools_result = []
+            for block in response.content:
+                if block.type == "tool_use":
+                    result = execute_tool(block.name, block.input)
+                    
+                    tools_result.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": str(result)
+                    })
+        risk_messages.append({
+            "role": "assistant",
+            "content": response.content
+        })
+        
+        risk_messages.append({
+            "role": "user",
+            "content": tools_result
+        })
+        
+    else:
+        return response.content[0].text if response.content else "No response from Risk Agent."

@@ -54,3 +54,32 @@ def check_delivery_status(tracking_number, carrier):
     return result
 
 
+def get_customer_risk_profile(user_id):
+    refunds = RefundRequest.objects.filter(user_id=user_id)
+    orders = Order.objects.filter(user_id=user_id)
+    
+    # recent 90 days refund request
+    recent_refunds = refunds.filter(created_at__gte=timezone.now() - timezone.timedelta(days=90)).count()
+    
+    denied = refunds.filter(status='Denied').count()
+    approved = refunds.filter(status='Approved').count()
+    pending = refunds.filter(status='Pending').count()  
+    
+    total_orders = orders.count()
+    total_refunds = refunds.count() 
+    
+    if total_orders > 0:
+        total_refund_ratio = round(total_refunds / total_orders, 2)
+    else:
+        total_refund_ratio = 0
+        
+    return{
+        "user_id": user_id,
+        "total_orders": total_orders,   
+        "total_refunds": total_refunds,
+        "recent_refunds_last_90_days": recent_refunds,
+        "denied_refunds": denied,
+        "approved_refunds": approved,
+        "pending_refunds": pending, 
+        "total_refund_ratio": total_refund_ratio
+    }

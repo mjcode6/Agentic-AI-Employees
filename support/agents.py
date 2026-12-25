@@ -286,22 +286,22 @@ RISK_TOOLS = [
 
 # excute tools function for the AI agent
 
-def execute_tool(tool_name, tool_input):
+def execute_tool(tool_name, tool_input, conversation_id=None):
     if tool_name == "get_order_details":
-        return get_order_details(tool_input["order_id"])
+        return get_order_details(tool_input["order_id"], conversation_id)
     if tool_name == "get_refund_history":
-        return get_refund_history(tool_input["user_id"])
+        return get_refund_history(tool_input["user_id"], conversation_id)
     if tool_name == "check_delivery_status":
         return check_delivery_status(tool_input["tracking_number"], tool_input["carrier"])  
     if tool_name == "esclate_to_manager":
         print("Escalating to Manager Agent with case summary:", tool_input["case_summary"])
-        return run_manager_agent(tool_input["case_summary"])
+        return run_manager_agent(tool_input["case_summary"], conversation_id)
     if tool_name == "assess_fraud_risk":
-        return run_risk_agent(tool_input["user_id"])
+        return run_risk_agent(tool_input["user_id"], conversation_id)
     
     if tool_name == "get_customer_risk_profile":
-        return get_customer_risk_profile(tool_input["user_id"])
-    
+        return get_customer_risk_profile(tool_input["user_id"], conversation_id)
+
 
 
 # agents loop for the AI agent
@@ -353,10 +353,26 @@ def run_support_agent(user_message, conversation_id, order_id, user_id):
         tool_results = []
 
         for tool_call in tool_calls:
+            # Log the tool call in the database.
+            AgentLog.objects.create(
+                conversation=conv,
+                event_type="tool_call",
+                message=f"Tool requested: {tool_call.name} with input: {tool_call.input}"
+            )
+            
+            # Execute the tool and handle any exceptions.
             try:
                 result = execute_tool(
                     tool_call.name,
-                    tool_call.input
+                    tool_call.input,
+                    conversation_id,
+                )
+                
+                # log the tool result in the database.
+                AgentLog.objects.create(
+                    conversation=conv,
+                    event_type="tool_result",
+                    message=f"Tool result: {tool_call.name} with output: {str(result)[:200]}..."  # Log only the first 200 characters of the result
                 )
 
                 if result is None:
@@ -378,13 +394,22 @@ def run_support_agent(user_message, conversation_id, order_id, user_id):
             "role": "user",
             "content": tool_results
         })
-
+    AgentLog.objects.create(
+        conversation=conv,  
+        event_type="final",
+        message="Maximum tool-calling rounds reached without a final response.")
     return "I'm sorry, I couldn't complete your request. Please try again."
 
     
     
 
-def run_manager_agent(case_summary):
+def run_manager_agent(case_summary, conversation_id):
+    conv = Conversation.objects.get(id=conversation_id)
+    AgentLog.objects.create(
+        conversation=conv,
+        event_type="manager",
+        message=f"Manager Agent invoked with case summary: {case_summary[:200]}..."  # Log only the first 200 characters of the case summary
+    )
     manager_messages = [
         {"role": "user", "content": case_summary} # user is task giver, manager is task executor
     ]
@@ -401,7 +426,13 @@ def run_manager_agent(case_summary):
             tools_result = []
             for block in response.content:
                 if block.type == "tool_use":
-                    result = execute_tool(block.name, block.input)
+                    # log consulting risk agent tool call in the database
+                    AgentLog.objects.create(
+                        conversation=conv,
+                        event_type="manager",
+                        message=f"conslulting risk agent for fraud risk assessment with input: {block.input}"
+                        )
+                    result = execute_tool(block.name, block.input, conversation_id)
                     
                     tools_result.append({
                         "type": "tool_result",  
@@ -416,11 +447,23 @@ def run_manager_agent(case_summary):
             "role": "user", 
             "content": tools_result})
     else:
+        AgentLog.objects.create(
+            conversation=conv,
+            event_type="manager",
+            message="desicion made by manager."
+            )
         return "\n".join(text_blocks)
     
     
     
-def run_risk_agent(user_id):
+    
+def run_risk_agent(user_id, conversation_id):
+    conv = Conversation.objects.get(id=conversation_id)
+    AgentLog.objects.create(
+        conversation=conv,
+        event_type="risk",
+        message=f"Risk Agent invoked for user ID: {user_id}")
+    
     risk_messages = [
         {"role": "user", "content": f"Please assess the risk profile for user ID {user_id}."}
     ]
@@ -439,7 +482,12 @@ def run_risk_agent(user_id):
             tools_result = []
             for block in response.content:
                 if block.type == "tool_use":
-                    result = execute_tool(block.name, block.input)
+                    AgentLog.objects.create(
+                            conversation=conv,
+                            event_type="risk",
+                            message=f"calling {block.name} to get info for user ID: {user_id}")
+                    
+                    result = execute_tool(block.name, block.input, conversation_id)
                     
                     tools_result.append({
                         "type": "tool_result",
@@ -457,4 +505,9 @@ def run_risk_agent(user_id):
         })
         
     else:
+        AgentLog.objects.create(
+            conversation=conv,
+            event_type="risk",
+            message="Risk assessment completed."
+        )   
         return response.content[0].text if response.content else "No response from Risk Agent."

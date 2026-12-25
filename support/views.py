@@ -1,3 +1,5 @@
+from multiprocessing import context
+
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 import json
@@ -34,3 +36,5 @@ def chat(request, order_id):
         
        # time.sleep(2)  # Simulate delay
         return JsonResponse({"reply": replay})
+    
+    

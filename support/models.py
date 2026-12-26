@@ -14,6 +14,16 @@ class Conversation(models.Model):
     
     
     
+    
+    @property
+    def manager_involved(self):
+        return self.agent_logs.filter(event_type='manager').exists()
+    
+    @property
+    def riske_assesed(self):
+        return self.agent_logs.filter(event_type='risk').exists()
+    
+    
 class Message(models.Model):
     ROLE_CHOICES = [
         ('user', 'User'),

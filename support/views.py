@@ -9,10 +9,12 @@ import time
 from orders.models import Order
 from support.agents import run_support_agent
 from support.models import Conversation, Message
+from django.contrib.admin.views.decorators import staff_member_required
 
 
 
 # Create your views here.
+
 def chat(request, order_id):
     if request.method == 'POST':
         data = json.loads(request.body)
@@ -36,5 +38,25 @@ def chat(request, order_id):
         
        # time.sleep(2)  # Simulate delay
         return JsonResponse({"reply": replay})
+@staff_member_required    
+def dashboard(request):
+    conversations = Conversation.objects.all().order_by('-created_at')
+    context = {
+        'conversations': conversations,
+        
+    }
+    return render(request, 'support/dashboard.html', context)
+
+
+def conversation_detail(request, conversation_id):
+    conversation = get_object_or_404(Conversation, id=conversation_id)
+    messages = conversation.messages.all().order_by('created_at')
+    agent_logs = conversation.agent_logs.all().order_by('created_at')
     
+    context = {
+        'conversation': conversation,
+        'messages': messages,
+        'agent_logs': agent_logs,
+    }
     
+    return render(request, 'support/conversation_detail.html', context)

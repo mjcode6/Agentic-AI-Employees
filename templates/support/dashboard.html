@@ -1,1 +1,203 @@
-<p>hi </p>
+
+{% extends 'support/dashboard_base.html' %}
+
+{% block title %}Conversations Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="page-heading">Customer Conversations</h2>
+        <p class="text-muted mb-0">
+            Monitor customer interactions and AI agent activity.
+        </p>
+    </div>
+
+    <div class="mt-3 mt-md-0">
+        <span class="badge text-bg-dark p-2">
+            <i class="bi bi-chat-dots me-1"></i>
+            {{ conversations|length }} Conversations
+        </span>
+    </div>
+</div>
+
+<!-- Dashboard statistics -->
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-4">
+        <div class="dashboard-card">
+            <div class="text-muted small">Total Conversations</div>
+            <h2 class="fw-bold mt-2">{{ conversations|length }}</h2>
+            <i class="bi bi-chat-square-text text-primary fs-3"></i>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="dashboard-card">
+            <div class="text-muted small">Manager Involvement</div>
+            <h2 class="fw-bold mt-2">
+                {% with conversations|length as total %}
+                    {{ total }}
+                {% endwith %}
+            </h2>
+            <small class="text-muted">
+                Conversation list below shows actual involvement.
+            </small>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="dashboard-card">
+            <div class="text-muted small">Risk Assessment</div>
+            <h2 class="fw-bold mt-2">
+                <i class="bi bi-shield-check text-success"></i>
+            </h2>
+            <small class="text-muted">
+                Review risk activity per conversation.
+            </small>
+        </div>
+    </div>
+
+</div>
+
+<!-- Conversations table -->
+
+<div class="table-container">
+
+    <div class="p-3 border-bottom">
+        <h5 class="mb-0 fw-bold">Recent Conversations</h5>
+    </div>
+
+    <table class="table table-hover">
+
+        <thead>
+            <tr>
+                <th>Conversation</th>
+                <th>Customer</th>
+                <th>Order</th>
+                <th>Order Status</th>
+                <th>Manager Agent</th>
+                <th>Risk Agent</th>
+                <th>Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+        {% for conversation in conversations %}
+
+            <tr>
+                <td>
+                    <strong>#{{ conversation.id }}</strong>
+                </td>
+
+                <td>
+                    {{ conversation.user.get_username }}
+                </td>
+
+                <td>
+                    {% if conversation.order %}
+                        #{{ conversation.order.id }}
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if conversation.order %}
+                        {% with conversation.order.status|lower as status %}
+
+                            {% if status == 'delivered' %}
+                                <span class="status-badge status-delivered">
+                                    Delivered
+                                </span>
+
+                            {% elif status == 'shipped' %}
+                                <span class="status-badge status-shipped">
+                                    Shipped
+                                </span>
+
+                            {% elif status == 'pending' %}
+                                <span class="status-badge status-pending">
+                                    Pending
+                                </span>
+
+                            {% elif status == 'cancelled' %}
+                                <span class="status-badge status-cancelled">
+                                    Cancelled
+                                </span>
+
+                            {% elif status == 'processing' %}
+                                <span class="status-badge status-processing">
+                                    Processing
+                                </span>
+
+                            {% else %}
+                                <span class="status-badge status-default">
+                                    {{ conversation.order.status|title }}
+                                </span>
+                            {% endif %}
+
+                        {% endwith %}
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if conversation.manager_involved %}
+                        <span class="agent-indicator text-success">
+                            <i class="bi bi-check-circle-fill"></i> Active
+                        </span>
+                    {% else %}
+                        <span class="agent-indicator text-muted">
+                            <i class="bi bi-dash-circle"></i> No
+                        </span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if conversation.risk_assessed %}
+                        <span class="agent-indicator text-warning">
+                            <i class="bi bi-shield-exclamation"></i> Assessed
+                        </span>
+                    {% else %}
+                        <span class="agent-indicator text-muted">
+                            <i class="bi bi-dash-circle"></i> No
+                        </span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    <small>
+                        {{ conversation.created_at|date:"d M Y H:i" }}
+                    </small>
+                </td>
+
+                <td>
+                    <a href="{% url 'conversation_detail' conversation.id %}"
+                       class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-eye"></i> View
+                    </a>
+                </td>
+            </tr>
+
+        {% empty %}
+
+            <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                    <i class="bi bi-chat-square fs-2"></i>
+                    <p class="mt-2 mb-0">No conversations found.</p>
+                </td>
+            </tr>
+
+        {% endfor %}
+
+        </tbody>
+    </table>
+
+</div>
+
+{% endblock %}

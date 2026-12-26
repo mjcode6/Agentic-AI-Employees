@@ -1,0 +1,248 @@
+
+{% extends 'support/dashboard_base.html' %}
+
+{% block title %}Conversation #{{ conversation.id }}{% endblock %}
+
+{% block content %}
+
+<!-- Page heading -->
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+
+    <div>
+        <h2 class="page-heading">
+            Conversation #{{ conversation.id }}
+        </h2>
+
+        <p class="text-muted mb-0">
+            Customer support conversation details.
+        </p>
+    </div>
+
+    <a href="{% url 'dashboard' %}"
+       class="btn btn-outline-secondary mt-3 mt-md-0">
+
+        <i class="bi bi-arrow-left"></i>
+        Back to Dashboard
+
+    </a>
+
+</div>
+
+<!-- Customer and order information -->
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-6">
+
+        <div class="dashboard-card">
+
+            <h5 class="fw-bold mb-3">
+                <i class="bi bi-person-circle me-2 text-primary"></i>
+                Customer Information
+            </h5>
+
+            <p class="mb-2">
+                <strong>Username:</strong>
+                {{ conversation.user.get_username }}
+            </p>
+
+            <p class="mb-2">
+                <strong>Conversation ID:</strong>
+                #{{ conversation.id }}
+            </p>
+
+            <p class="mb-0">
+                <strong>Created:</strong>
+                {{ conversation.created_at|date:"d M Y H:i" }}
+            </p>
+
+        </div>
+
+    </div>
+
+    <div class="col-md-6">
+
+        <div class="dashboard-card">
+
+            <h5 class="fw-bold mb-3">
+                <i class="bi bi-box-seam me-2 text-primary"></i>
+                Order Information
+            </h5>
+
+            {% if conversation.order %}
+
+                <p class="mb-2">
+                    <strong>Order ID:</strong>
+                    #{{ conversation.order.id }}
+                </p>
+
+                <p class="mb-2">
+                    <strong>Product:</strong>
+                    {{ conversation.order.product_name }}
+                </p>
+
+                <p class="mb-0">
+                    <strong>Status:</strong>
+                    {{ conversation.order.status|title }}
+                </p>
+
+            {% else %}
+
+                <p class="text-muted mb-0">
+                    No order associated with this conversation.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Chat transcript -->
+
+<div class="dashboard-card mb-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h5 class="fw-bold mb-0">
+            <i class="bi bi-chat-left-text me-2 text-primary"></i>
+            Chat Transcript
+        </h5>
+
+        <span class="badge text-bg-secondary">
+            {{ messages|length }} Messages
+        </span>
+
+    </div>
+
+    <div class="chat-scroll" id="chatTranscript">
+
+        {% for message in messages %}
+
+            {% if message.role == 'user' %}
+
+                <div class="chat-message user-message">
+
+                    <strong>
+                        <i class="bi bi-person-fill me-1"></i>
+                        Customer
+                    </strong>
+
+                    <div class="mt-2">{{ message.content }}</div>
+
+                    <span class="message-time">
+                        {{ message.created_at|date:"d M Y H:i:s" }}
+                    </span>
+
+                </div>
+
+            {% else %}
+
+                <div class="chat-message assistant-message">
+
+                    <strong>
+                        <i class="bi bi-robot me-1"></i>
+                        AI Assistant
+                    </strong>
+
+                    <div class="mt-2">{{ message.content }}</div>
+
+                    <span class="message-time">
+                        {{ message.created_at|date:"d M Y H:i:s" }}
+                    </span>
+
+                </div>
+
+            {% endif %}
+
+        {% empty %}
+
+            <div class="text-center text-muted py-5">
+                No messages available.
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+<!-- Agent activity -->
+
+<div class="activity-card">
+
+    <h5 class="fw-bold mb-3">
+        <i class="bi bi-activity me-2 text-primary"></i>
+        Agent Activity History
+    </h5>
+
+    {% for log in agent_logs %}
+
+        <div class="activity-item">
+
+            <div class="d-flex justify-content-between flex-wrap">
+
+                <div>
+
+                    {% if log.event_type == 'manager' %}
+
+                        <span class="badge text-bg-primary">
+                            <i class="bi bi-person-gear"></i>
+                            Manager Agent
+                        </span>
+
+                    {% elif log.event_type == 'risk' %}
+
+                        <span class="badge text-bg-warning">
+                            <i class="bi bi-shield-exclamation"></i>
+                            Risk Agent
+                        </span>
+
+                    {% else %}
+
+                        <span class="badge text-bg-secondary">
+                            {{ log.event_type|title }}
+                        </span>
+
+                    {% endif %}
+
+                </div>
+
+                <small class="text-muted mt-2 mt-md-0">
+                    {{ log.created_at|date:"d M Y H:i:s" }}
+                </small>
+
+            </div>
+
+        </div>
+
+    {% empty %}
+
+        <p class="text-muted mb-0">
+            No agent activity has been recorded for this conversation.
+        </p>
+
+    {% endfor %}
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const chatTranscript = document.getElementById("chatTranscript");
+
+        if (chatTranscript) {
+            chatTranscript.scrollTop = chatTranscript.scrollHeight;
+        }
+
+    });
+</script>
+
+{% endblock %}

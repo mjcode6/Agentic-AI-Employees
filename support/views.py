@@ -3,13 +3,15 @@ from multiprocessing import context
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 import json
-from django.http import JsonResponse
+from django.http import JsonResponse, StreamingHttpResponse
 import time
 
 from orders.models import Order
 from support.agents import run_support_agent
+from .event_queue import subscribe, unsubscribe
 from support.models import Conversation, Message
 from django.contrib.admin.views.decorators import staff_member_required
+
 
 
 
@@ -47,7 +49,7 @@ def dashboard(request):
     }
     return render(request, 'support/dashboard.html', context)
 
-
+@staff_member_required
 def conversation_detail(request, conversation_id):
     conversation = get_object_or_404(Conversation, id=conversation_id)
     messages = conversation.messages.all().order_by('created_at')
@@ -60,3 +62,31 @@ def conversation_detail(request, conversation_id):
     }
     
     return render(request, 'support/conversation_detail.html', context)
+
+@staff_member_required
+def conversation_stream(request, conversation_id):
+
+    def event_stream():
+        q = subscribe(conversation_id)
+
+        try:
+            while True:
+                event = q.get()
+
+                yield f"data: {json.dumps(event)}\n\n"
+
+                if event.get("type") == "done":
+                    break
+
+        finally:
+            unsubscribe(conversation_id, q)
+
+    response = StreamingHttpResponse(
+        event_stream(),
+        content_type="text/event-stream"
+    )
+
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+
+    return response

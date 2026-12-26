@@ -1,7 +1,10 @@
+from sched import Event
+
 from .gemini_client import Anthropic
 from django.conf import settings
 from .tools import get_customer_risk_profile, get_order_details, get_refund_history, check_delivery_status
 from .models import Conversation, Message, AgentLog
+from .event_queue import publish
 
 client = Anthropic(
     api_key=settings.GEMINI_API_KEY
@@ -394,6 +397,13 @@ def run_support_agent(user_message, conversation_id, order_id, user_id):
             "role": "user",
             "content": tool_results
         })
+        
+        # Publiched final replay to the event queue for streaming to the frontend
+        event = {
+            "type": "final",
+            "message": "Maximum tool-calling rounds reached without a final response."}
+        publish(conversation_id, event) 
+        
     AgentLog.objects.create(
         conversation=conv,  
         event_type="final",

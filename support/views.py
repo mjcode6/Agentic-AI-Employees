@@ -8,7 +8,7 @@ import time
 
 from orders.models import Order
 from support.agents import run_support_agent
-from .event_queue import subscribe, unsubscribe
+from .event_queue import publish, subscribe, unsubscribe
 from support.models import Conversation, Message
 from django.contrib.admin.views.decorators import staff_member_required
 

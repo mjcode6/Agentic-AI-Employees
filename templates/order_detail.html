@@ -1052,21 +1052,33 @@
        CSRF TOKEN
     ===================================================== */
 
-    function getCsrfToken() {
-        const input = chatForm.querySelector(
-            'input[name="csrfmiddlewaretoken"]'
-        );
+    
+function getCsrfToken() {
+    const input = chatForm.querySelector(
+        'input[name="csrfmiddlewaretoken"]'
+    );
 
-        if (input && input.value) {
-            return input.value;
-        }
+    const cookieMatch = document.cookie.match(
+        /(?:^|;\s*)csrftoken=([^;]+)/
+    );
 
-        const meta = document.querySelector(
-            'meta[name="csrf-token"]'
-        );
+    const cookieToken = cookieMatch
+        ? decodeURIComponent(cookieMatch[1])
+        : "";
 
-        return meta ? meta.content : "";
+    // Prefer the current CSRF cookie.
+    if (cookieToken) {
+        return cookieToken;
     }
+
+    // Fall back to the hidden form token.
+    if (input && input.value) {
+        return input.value;
+    }
+
+    return "";
+}
+
 
     /* =====================================================
        CHAT OPEN / CLOSE

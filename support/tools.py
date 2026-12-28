@@ -1,6 +1,7 @@
 from django.utils import timezone
 from .tracking_data import DELIVERY_DATA
 from orders.models import Order,RefundRequest
+from .rag import search_knowledge_base as rag_search
 
 
 def get_order_details(order_id):
@@ -83,3 +84,9 @@ def get_customer_risk_profile(user_id):
         "pending_refunds": pending, 
         "total_refund_ratio": total_refund_ratio
     }
+
+# wrapper function
+def search_knowledge_base(query):
+    result = rag_search(query)
+    return {"result": result}
+    

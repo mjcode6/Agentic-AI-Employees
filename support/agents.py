@@ -11,6 +11,7 @@ from .tools import (
     get_order_details,
     get_refund_history,
     check_delivery_status,
+    search_knowledge_base
 )
 from .event_queue import DONE, publish
 
@@ -235,6 +236,32 @@ SUPPORT_TOOLS = [
             "required": ["case_summary"],
         },
     },
+    {
+    "name": "search_knowledge_base",
+    "description": (
+        "Search the company knowledge base for relevant information "
+        "about products, services, delivery, refunds, returns, "
+        "policies, troubleshooting and frequently asked questions. "
+        "Use this tool when you need information from company "
+        "documentation to answer the customer's question."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": (
+                    "A clear search query describing the customer's "
+                    "question or the information needed from the "
+                    "knowledge base."
+                ),
+            }
+        },
+        "required": ["query"],
+    },
+},
+
+    
 ]
 
 
@@ -394,6 +421,9 @@ def execute_tool(tool_name, tool_input, conversation_id=None):
             tool_input["user_id"],
             conversation_id,
         )
+        
+    if tool_name =="search_knowledge_base":
+        return search_knowledge_base(tool_input["query"])
 
     return {
         "error": f"Unknown tool: {tool_name}"

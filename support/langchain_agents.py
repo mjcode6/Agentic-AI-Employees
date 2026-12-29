@@ -86,15 +86,41 @@ def run_support_agent_langchain(user_message,conversation_id,order_id,user_id):
 
 def run_manager_agent_langchain(case_summary, conversation_id):
     conv = Conversation.objects.get(id=conversation_id)
+    @tool
+    def asses_fraud_risk(user_id: int)-> dict:
+        """ Request a customer risk assessment based on 
+                    their transaction and refund history."""
+                    
+        return run_risk_agent_langchain(user_id,conversation_id)
+    
+        
     
     event = {"type": "manager", "message": f"case received for review: {case_summary[:200]}"}
     publish(conversation_id, event)
     
     AgentLog.objects.create(conversation=conv, event_type="manager", message=f"case recived for review : {case_summary[:200]}")
+   
+    # middleware
+    @wrap_tool_call
+    def log_manager_tool_calls_middleware(request, handler):
+        
+        event = {"type": "manager", "message": "Consulting risk agent for fraud asssements"}
+        publish(conversation_id, event)
+            
+        AgentLog.objects.create(conversation=conv, event_type="manager", message="consulting risk agent for fraud assements")
+           
+        # before excuting the tool
+        result =  handler(request)
+        
+        # after exuting the tool*
+        return result
+        
+   
     manager_agent = create_agent(
         model = llm,
         system_prompt=MANAGER_SYSTEM_PROMPT,
-        tools=[],
+        tools=[asses_fraud_risk],
+        middleware=[log_manager_tool_calls_middleware]
         
         
     )
@@ -112,6 +138,22 @@ def run_manager_agent_langchain(case_summary, conversation_id):
 
 
 def  run_risk_agent_langchain(user_id, conversation_id):
+    conv = Conversation.objects.get(id=conversation_id)
+    
+    event = {"type": "risk", "message": f"starting fraud assement{user_id}"}
+    publish(conversation_id, event)
+    
+    @wrap_tool_call
+    def log_risk_tool_calls_middleware(request, handler):
+        tool_name = request.tool_call["name"]
+        event = {"type": "risk", "message": f"calling {tool_name} to get customer risk profil"}
+        publish(conversation_id, event)
+                    
+        AgentLog.objects.create(conversation=conv, event_type="risk", message=f"calling {tool_name}tool name to get customer risk profile")
+                   
+        result = handler(request)
+        
+        return result
     risk_agent = create_agent(
         model=llm,
         system_prompt=RISK_SYSTEM_PROMPT,
@@ -122,6 +164,12 @@ def  run_risk_agent_langchain(user_id, conversation_id):
     result = risk_agent.invoke({
         "messages": [{"role":"user", "content": f"Risk assessment started for customer {user_id}."}]
     })
-    
     verdict = result["messages"][-1].content
+    event = {"type": "risk", "message": f"starting fraud assement{user_id}"}
+    publish(conversation_id, event)
+    
+    AgentLog.objects.create(vonversation=conv, event_type="risk", messages=f"verdict: {verdict[:200]}")
+        
+   
     return verdict
+

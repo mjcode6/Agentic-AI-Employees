@@ -45,3 +45,5 @@ def get_customer_risk_profile(user_id: int) -> dict:
         orders, refunds, recent refunds, and refund ratio."""
         
     return _get_customer_risk_profile(user_id)
+
+

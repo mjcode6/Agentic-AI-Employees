@@ -32,24 +32,20 @@
 
     <!-- CUSTOMER AND ORDER INFORMATION -->
     <div class="row g-3 mb-4">
-
         <div class="col-md-6">
             <div class="dashboard-card h-100">
                 <h5 class="fw-bold">
                     <i class="bi bi-person-circle text-primary"></i>
                     Customer Information
                 </h5>
-
                 <p class="mb-1">
                     <strong>Username:</strong>
                     {{ conversation.user.get_username }}
                 </p>
-
                 <p class="mb-1">
                     <strong>Conversation:</strong>
                     #{{ conversation.id }}
                 </p>
-
                 <p class="mb-0">
                     <strong>Created:</strong>
                     {{ conversation.created_at|date:"d M Y H:i" }}
@@ -63,18 +59,15 @@
                     <i class="bi bi-box-seam text-primary"></i>
                     Order Information
                 </h5>
-
                 {% if conversation.order %}
                     <p class="mb-1">
                         <strong>Order ID:</strong>
                         #{{ conversation.order.id }}
                     </p>
-
                     <p class="mb-1">
                         <strong>Product:</strong>
                         {{ conversation.order.product_name }}
                     </p>
-
                     <p class="mb-0">
                         <strong>Status:</strong>
                         {{ conversation.order.status|title }}
@@ -86,15 +79,13 @@
                 {% endif %}
             </div>
         </div>
-
     </div>
 
-    <!-- LIVE DASHBOARD: TWO COLUMNS -->
+    <!-- LIVE DASHBOARD -->
     <div class="row g-4">
 
-        <!-- LEFT: CUSTOMER AND AI CHAT -->
+        <!-- CUSTOMER AND AI CONVERSATION -->
         <div class="col-lg-6">
-
             <div class="dashboard-card live-panel">
 
                 <div class="panel-heading">
@@ -113,17 +104,13 @@
                     </span>
                 </div>
 
-                <div class="chat-scroll" id="chatTranscript"
+                <!-- CHAT HISTORY -->
+                <div class="chat-scroll"
+                     id="chatTranscript"
                      aria-live="polite">
 
                     {% for message in messages %}
-
-                        <div class="chat-message
-                            {% if message.role == 'user' %}
-                                user-message
-                            {% else %}
-                                assistant-message
-                            {% endif %}">
+                        <div class="chat-message {% if message.role == 'user' %}user-message{% else %}assistant-message{% endif %}">
 
                             <strong>
                                 {% if message.role == 'user' %}
@@ -142,37 +129,35 @@
                             <small class="message-time">
                                 {{ message.created_at|date:"d M Y H:i:s" }}
                             </small>
-
                         </div>
 
                     {% empty %}
-
                         <div class="empty-state" id="emptyChat">
                             <i class="bi bi-chat-square-text"></i>
                             <p>No messages available.</p>
                         </div>
-
                     {% endfor %}
 
                 </div>
 
-                <!-- THINKING INDICATOR -->
-                <div id="assistantThinking" class="thinking-indicator"
-                     style="display:none;">
+                <!-- CUSTOMER / AI PROCESSING SPINNER -->
+                <div id="assistantThinking"
+                     class="thinking-indicator"
+                     style="display:none;"
+                     role="status"
+                     aria-live="polite">
 
-                    <span class="spinner-border spinner-border-sm"></span>
-                    AI agents are processing the request...
+                    <span class="spinner-border spinner-border-sm"
+                          aria-hidden="true"></span>
 
+                    AI Support is processing the customer request...
                 </div>
 
             </div>
-
         </div>
 
-
-        <!-- RIGHT: AGENT COMMUNICATION -->
+        <!-- AGENT COMMUNICATION -->
         <div class="col-lg-6">
-
             <div class="dashboard-card live-panel">
 
                 <div class="panel-heading">
@@ -216,12 +201,25 @@
 
                 <hr>
 
-                <!-- LIVE ACTIVITY FEED -->
-                <div class="activity-scroll" id="liveAgentActivity"
+                <!-- AGENT COMMUNICATION SPINNER -->
+                <div id="agentThinking"
+                     class="thinking-indicator agent-thinking-indicator"
+                     style="display:none;"
+                     role="status"
+                     aria-live="polite">
+
+                    <span class="spinner-border spinner-border-sm"
+                          aria-hidden="true"></span>
+
+                    AI agents are working and communicating...
+                </div>
+
+                <!-- LIVE AGENT ACTIVITY FEED -->
+                <div class="activity-scroll"
+                     id="liveAgentActivity"
                      aria-live="polite">
 
                     {% for log in agent_logs %}
-
                         <div class="activity-item">
 
                             <div class="activity-title">
@@ -236,9 +234,9 @@
                                         Risk Agent
                                     </span>
 
-                                {% elif log.event_type == 'tool_call' %}
+                                {% elif log.event_type == 'tool_call' or log.event_type == 'tool_result' %}
                                     <span class="badge text-bg-success">
-                                        Tool Call
+                                        Tool Activity
                                     </span>
 
                                 {% else %}
@@ -260,33 +258,31 @@
                         </div>
 
                     {% empty %}
-
                         <div class="empty-state" id="emptyActivity">
                             <i class="bi bi-activity"></i>
                             <p>Waiting for agent activity...</p>
                         </div>
-
                     {% endfor %}
 
                 </div>
 
             </div>
-
         </div>
 
     </div>
 
 </div>
 
-
 <!-- CSS -->
 <style>
 
+    /* MAIN PANELS */
     .live-panel {
         height: 650px;
         display: flex;
         flex-direction: column;
         padding: 20px;
+        min-height: 0;
     }
 
     .panel-heading {
@@ -295,63 +291,95 @@
         align-items: center;
         gap: 10px;
         margin-bottom: 18px;
+        flex-shrink: 0;
     }
 
-   
+    /* CHAT AREA */
+    .chat-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 8px;
+        background: #f8fafc;
+        border-radius: 9px;
+    }
 
+    /* COMPACT CHAT MESSAGE BUBBLES */
+    #chatTranscript .chat-message {
+        display: block !important;
+        flex: 0 0 auto !important;
+        box-sizing: border-box !important;
+        width: fit-content !important;
+        max-width: 72% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 7px 9px !important;
+        margin: 0 0 4px !important;
+        border-radius: 9px;
+        font-size: 12px;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
 
+    #chatTranscript .chat-message strong {
+        display: block;
+        margin: 0 0 2px;
+        font-size: 11px;
+        line-height: 1.2;
+    }
 
-/* Compact customer conversation messages */
-.chat-message {
-    display: block !important;
-    flex: 0 0 auto !important;
-    width: fit-content !important;
-    max-width: 55% !important;
+    /* CUSTOMER MESSAGE */
+    #chatTranscript .user-message {
+        align-self: flex-end;
+        margin-left: auto !important;
+        margin-right: 0 !important;
+        background: #0d6efd;
+        color: white;
+        border-radius: 10px 10px 3px 10px;
+    }
 
-    height: auto !important;
-    min-height: 0 !important;
+    /* AI MESSAGE */
+    #chatTranscript .assistant-message {
+        align-self: flex-start;
+        margin-left: 0 !important;
+        margin-right: auto !important;
+        background: white;
+        color: #343a40;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px 10px 10px 3px;
+    }
 
-    padding: 8px 10px !important;
-    margin-bottom: 6px !important;
+    /* MESSAGE CONTENT */
+    #chatTranscript .message-content {
+        display: block;
+        width: auto !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 12px;
+        line-height: 1.3;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
 
-    border-radius: 9px;
-    font-size: 12px;
-    line-height: 1.35;
-}
+    /* MESSAGE TIMESTAMP */
+    #chatTranscript .message-time {
+        display: block;
+        margin-top: 4px !important;
+        font-size: 9px;
+        line-height: 1.2;
+        opacity: 0.75;
+    }
 
-/* Customer messages on the right */
-.user-message {
-    margin-left: auto !important;
-    margin-right: 0 !important;
-}
-
-/* AI Assistant messages on the left */
-.assistant-message {
-    margin-left: 0 !important;
-    margin-right: auto !important;
-}
-
-/* Message text */
-.message-content {
-    margin-top: 3px !important;
-    padding: 0 !important;
-    line-height: 1.35;
-    white-space: pre-wrap;
-}
-
-/* Timestamp */
-.message-time {
-    display: block;
-    margin-top: 4px !important;
-    font-size: 9px;
-    line-height: 1.2;
-}
-
-
+    /* AGENT STATUS GRID */
     .agent-status-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
+        flex-shrink: 0;
     }
 
     .agent-status {
@@ -387,6 +415,13 @@
         background: #ffc107;
     }
 
+    /* AGENT ACTIVITY AREA */
+    .activity-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
     .activity-item {
         background: white;
         border: 1px solid #e9ecef;
@@ -411,7 +446,9 @@
         white-space: pre-wrap;
     }
 
+    /* CUSTOMER AND AGENT SPINNERS */
     .thinking-indicator {
+        flex-shrink: 0;
         padding: 12px;
         margin-top: 12px;
         background: #eef4ff;
@@ -420,6 +457,19 @@
         font-size: 13px;
     }
 
+    .thinking-indicator .spinner-border {
+        margin-right: 7px;
+        vertical-align: -2px;
+    }
+
+    .agent-thinking-indicator {
+        margin-top: 0;
+        margin-bottom: 10px;
+        padding: 9px 11px;
+        background: #f3f6ff;
+    }
+
+    /* EMPTY STATES */
     .empty-state {
         text-align: center;
         padding: 50px 10px;
@@ -430,6 +480,7 @@
         font-size: 35px;
     }
 
+    /* ACTIVITY ANIMATION */
     @keyframes appear {
         from {
             opacity: 0;
@@ -441,6 +492,7 @@
         }
     }
 
+    /* RESPONSIVE DESIGN */
     @media (max-width: 768px) {
 
         .live-panel {
@@ -451,10 +503,9 @@
             grid-template-columns: 1fr;
         }
 
-        .chat-message {
-            max-width: 100%;
+        #chatTranscript .chat-message {
+            max-width: 88% !important;
         }
-
     }
 
 </style>
@@ -471,8 +522,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const chatTranscript = document.getElementById("chatTranscript");
     const liveAgentActivity = document.getElementById("liveAgentActivity");
+
     const streamStatus = document.getElementById("streamStatus");
+
     const assistantThinking = document.getElementById("assistantThinking");
+    const agentThinking = document.getElementById("agentThinking");
+
     const messageCount = document.getElementById("messageCount");
 
     const supportStatus = document.getElementById("supportStatus");
@@ -482,10 +537,10 @@ document.addEventListener("DOMContentLoaded", function () {
     let totalMessages = {{ messages|length }};
     let streamFinished = false;
 
+    // SERVER-SENT EVENTS CONNECTION
     const source = new EventSource(
         "{% url 'conversation_stream' conversation.id %}"
     );
-
 
     // SCROLL TO LATEST MESSAGE
     function scrollChat() {
@@ -497,15 +552,14 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     scrollChat();
-
+    scrollActivity();
 
     // UPDATE MESSAGE COUNTER
     function updateMessageCount() {
         messageCount.textContent = totalMessages + " Messages";
     }
 
-
-    // ADD CHAT MESSAGE
+    // ADD CUSTOMER OR AI MESSAGE
     function addChatMessage(role, text) {
 
         const empty = document.getElementById("emptyChat");
@@ -529,7 +583,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const content = document.createElement("div");
 
         content.className = "message-content";
-        content.textContent = text;
+        content.textContent = text == null ? "" : String(text);
 
         const time = document.createElement("small");
 
@@ -543,10 +597,10 @@ document.addEventListener("DOMContentLoaded", function () {
         chatTranscript.appendChild(message);
 
         totalMessages++;
+
         updateMessageCount();
         scrollChat();
     }
-
 
     // ADD AGENT ACTIVITY
     function addActivity(agent, text, category) {
@@ -558,22 +612,27 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         const item = document.createElement("div");
+
         item.className = "activity-item";
 
         const title = document.createElement("div");
+
         title.className = "activity-title";
 
         const badge = document.createElement("span");
+
         badge.className = "badge " + category;
         badge.textContent = agent;
 
         const timestamp = document.createElement("small");
+
         timestamp.className = "text-muted";
         timestamp.textContent = new Date().toLocaleTimeString();
 
         const message = document.createElement("p");
+
         message.className = "activity-message";
-        message.textContent = text;
+        message.textContent = text == null ? "" : String(text);
 
         title.appendChild(badge);
         title.appendChild(timestamp);
@@ -586,26 +645,36 @@ document.addEventListener("DOMContentLoaded", function () {
         scrollActivity();
     }
 
-
-    // SHOW THINKING SPINNER
+    // CUSTOMER CONVERSATION SPINNER
     function showThinking() {
         assistantThinking.style.display = "block";
     }
 
-    // HIDE THINKING SPINNER
     function hideThinking() {
         assistantThinking.style.display = "none";
     }
 
+    // AGENT COMMUNICATION SPINNER
+    function showAgentThinking() {
+        agentThinking.style.display = "block";
+    }
+
+    function hideAgentThinking() {
+        agentThinking.style.display = "none";
+    }
+
+    // RESET AGENT STATUS
+    function resetAgentStatus() {
+        supportStatus.textContent = "Waiting";
+        managerStatus.textContent = "Waiting";
+        riskStatus.textContent = "Waiting";
+    }
 
     // CONNECTION OPENED
     source.onopen = function () {
-
         streamStatus.textContent = "Live";
         streamStatus.className = "badge text-bg-success";
-
     };
-
 
     // RECEIVE SERVER EVENTS
     source.onmessage = function (event) {
@@ -616,19 +685,30 @@ document.addEventListener("DOMContentLoaded", function () {
 
             console.log("Received event:", data);
 
-
             // CUSTOMER MESSAGE
             if (data.type === "user_message") {
 
-                addChatMessage("user", data.message);
+                if (data.message) {
+                    addChatMessage("user", data.message);
+                }
 
+                showThinking();
+                showAgentThinking();
+
+                supportStatus.textContent = "Working";
+
+                addActivity(
+                    "Support Agent",
+                    "Customer request received. Processing started.",
+                    "text-bg-success"
+                );
             }
-
 
             // SUPPORT AGENT TOOL CALL
             else if (data.type === "tool_call") {
 
                 showThinking();
+                showAgentThinking();
 
                 supportStatus.textContent = "Working";
 
@@ -637,14 +717,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     data.message,
                     "text-bg-success"
                 );
-
             }
-
 
             // MANAGER AGENT
             else if (data.type === "manager") {
 
                 showThinking();
+                showAgentThinking();
 
                 managerStatus.textContent = "Working";
 
@@ -654,13 +733,16 @@ document.addEventListener("DOMContentLoaded", function () {
                     "text-bg-primary"
                 );
 
+                if (String(data.message || "").toLowerCase().startsWith("decision:")) {
+                    managerStatus.textContent = "Completed";
+                }
             }
-
 
             // RISK AGENT
             else if (data.type === "risk") {
 
                 showThinking();
+                showAgentThinking();
 
                 riskStatus.textContent = "Working";
 
@@ -670,34 +752,41 @@ document.addEventListener("DOMContentLoaded", function () {
                     "text-bg-warning"
                 );
 
+                if (String(data.message || "").toLowerCase().includes("assessment completed")) {
+                    riskStatus.textContent = "Completed";
+                }
             }
 
-
-            // AGENT ACTIVITY - OPTIONAL EVENT TYPE
+            // GENERAL AGENT ACTIVITY
             else if (data.type === "activity") {
+
+                showAgentThinking();
 
                 addActivity(
                     data.agent || "Agent",
                     data.message,
                     "text-bg-secondary"
                 );
-
             }
-
 
             // FINAL AI RESPONSE
             else if (data.type === "final") {
 
                 hideThinking();
+                hideAgentThinking();
 
                 supportStatus.textContent = "Completed";
-                managerStatus.textContent = "Waiting";
-                riskStatus.textContent = "Waiting";
+
+                if (managerStatus.textContent === "Working") {
+                    managerStatus.textContent = "Completed";
+                }
+
+                if (riskStatus.textContent === "Working") {
+                    riskStatus.textContent = "Completed";
+                }
 
                 addChatMessage("assistant", data.message);
-
             }
-
 
             // STREAM FINISHED
             else if (data.type === "done") {
@@ -705,28 +794,21 @@ document.addEventListener("DOMContentLoaded", function () {
                 streamFinished = true;
 
                 hideThinking();
+                hideAgentThinking();
 
                 streamStatus.textContent = "Completed";
                 streamStatus.className = "badge text-bg-secondary";
 
-                supportStatus.textContent = "Waiting";
-                managerStatus.textContent = "Waiting";
-                riskStatus.textContent = "Waiting";
-
                 source.close();
-
             }
 
         }
 
         catch (error) {
-
-            console.error("Event processing error:", error);
-
+            console.error("Event processing error:", error, event.data);
         }
 
     };
-
 
     // STREAM ERROR
     source.onerror = function (error) {
@@ -741,7 +823,6 @@ document.addEventListener("DOMContentLoaded", function () {
         streamStatus.className = "badge text-bg-danger";
 
     };
-
 
     // CLOSE CONNECTION WHEN LEAVING PAGE
     window.addEventListener("beforeunload", function () {

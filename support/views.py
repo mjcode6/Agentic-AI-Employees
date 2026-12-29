@@ -8,6 +8,7 @@ import time
 
 from orders.models import Order
 from support.agents import run_support_agent
+from support.langchain_agents import run_support_agent_langchain
 from .event_queue import publish, subscribe, unsubscribe
 from support.models import Conversation, Message
 from django.contrib.admin.views.decorators import staff_member_required
@@ -35,7 +36,9 @@ def chat(request, order_id):
         publish(conversation.id, event)
         
         # send user message and conversation to LLM
-        replay = run_support_agent(user_message, conversation.id, order.id, request.user.id)
+       # replay = run_support_agent(user_message, conversation.id, order.id, request.user.id)
+        
+        replay = run_support_agent_langchain(user_message,conversation.id,order.id,request.user.id)
         
         # store the LLM replay
         Message.objects.create(conversation=conversation, role='assistant', content=replay)

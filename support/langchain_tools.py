@@ -7,6 +7,8 @@ from .tools import (
     search_knowledge_base as _search_knowledge_base
     )
 
+
+
 @tool
 def get_order_details(order_id: int) -> dict:
     """ Get order information using an order ID. 
@@ -35,3 +37,11 @@ def search_knowledge_base(query: str) -> dict:
         Use this tool when you need information from company 
         documentation to answer the customer's question."""
     return  _search_knowledge_base(query)
+
+
+@tool
+def get_customer_risk_profile(user_id: int) -> dict:
+    """ Retrieve a customer's risk profile, including 
+        orders, refunds, recent refunds, and refund ratio."""
+        
+    return _get_customer_risk_profile(user_id)

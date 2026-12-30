@@ -1,29 +1,22 @@
-
 from django.urls import path
 from . import views
 
+app_name = "support"
+
 urlpatterns = [
-    path(
-        'chat/<int:order_id>/',
-        views.chat,
-        name='chat'
-    ),
+    path("chat/<int:order_id>/", views.chat, name="chat"),
+
+    path("dashboard/", views.dashboard, name="dashboard"),
 
     path(
-        'dashboard/',
-        views.dashboard,
-        name='dashboard'
-    ),
-
-    path(
-        'dashboard/<int:conversation_id>/',
+        "dashboard/<int:conversation_id>/",
         views.conversation_detail,
-        name='conversation_detail'
+        name="conversation_detail"
     ),
 
     path(
-        'dashboard/<int:conversation_id>/stream/',
+        "dashboard/<int:conversation_id>/stream/",
         views.conversation_stream,
-        name='conversation_stream'
+        name="conversation_stream"
     ),
 ]

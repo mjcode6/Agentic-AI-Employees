@@ -917,7 +917,7 @@
     aria-modal="false"
     aria-labelledby="chat-title"
     aria-hidden="true"
-    data-chat-url="/support/chat/{{ order.id }}/"
+    data-chat-url="{% url 'chat' order.id %}"
 >
     <!-- CHAT HEADER -->
     <div class="chat-header">

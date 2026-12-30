@@ -1,152 +1,182 @@
 
+import json
+
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import render, get_object_or_404
 from django.contrib.admin.views.decorators import staff_member_required
-
-import json
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 
 from orders.models import Order
+from support.models import Conversation, Message
 from support.langchain_agents import run_support_agent_langchain
 from .event_queue import publish, subscribe, unsubscribe
-from support.models import Conversation, Message
 
 
-# CUSTOMER CHAT
+@login_required
+@require_POST
 def chat(request, order_id):
 
-    if request.method == 'POST':
-
+    # Validate incoming JSON
+    try:
         data = json.loads(request.body)
-        user_message = data.get('message')
-
-        if not user_message:
-            return JsonResponse(
-                {'error': 'No message provided'},
-                status=400
-            )
-
-        order = get_object_or_404(
-            Order,
-            id=order_id,
-            user=request.user
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"error": "Invalid JSON data."},
+            status=400
         )
 
-        conversation, created = Conversation.objects.get_or_create(
-            user=request.user,
-            order=order
+    user_message = data.get("message", "").strip()
+
+    if not user_message:
+        return JsonResponse(
+            {"error": "Message cannot be empty."},
+            status=400
         )
 
-        # SAVE CUSTOMER MESSAGE
-        Message.objects.create(
-            conversation=conversation,
-            role='user',
-            content=user_message
-        )
+    # Retrieve the customer's order
+    order = get_object_or_404(
+        Order,
+        id=order_id,
+        user=request.user
+    )
 
-        # PUBLISH ACTUAL CUSTOMER MESSAGE TO DASHBOARD
-        event = {
-            "type": "user_message",
-            "message": user_message,
-            "name": request.user.first_name
-        }
+    # Get or create conversation
+    conversation, created = Conversation.objects.get_or_create(
+        user=request.user,
+        order=order
+    )
 
-        publish(conversation.id, event)
+    # Save customer message
+    Message.objects.create(
+        conversation=conversation,
+        role="user",
+        content=user_message
+    )
 
-        # RUN LANGCHAIN SUPPORT AGENT
-        replay = run_support_agent_langchain(
+    # Notify dashboard
+    publish(conversation.id, {
+        "type": "user_message",
+        "message": user_message,
+        "name": request.user.first_name
+    })
+
+    # Execute AI Support Agent
+    try:
+        reply = run_support_agent_langchain(
             user_message,
             conversation.id,
             order.id,
             request.user.id
         )
 
-        # SAVE AI RESPONSE
-        Message.objects.create(
-            conversation=conversation,
-            role='assistant',
-            content=replay
+        if not reply:
+            reply = (
+                "I couldn't generate a response. "
+                "Please try again."
+            )
+
+    except Exception as error:
+
+        print("SUPPORT AGENT ERROR:", str(error))
+
+        reply = (
+            "Sorry, something went wrong while processing "
+            "your request. Please try again."
         )
 
-        # PUBLISH FINAL AI RESPONSE
-        publish(
-            conversation.id,
-            {
-                "type": "final",
-                "message": replay
-            }
-        )
-
-        # PUBLISH COMPLETION EVENT
-        publish(
-            conversation.id,
-            {
-                "type": "done"
-            }
-        )
-
-        return JsonResponse({
-            "reply": replay
-        })
-
-    return JsonResponse(
-        {'error': 'Invalid request method'},
-        status=405
+    # Save AI response
+    Message.objects.create(
+        conversation=conversation,
+        role="assistant",
+        content=reply
     )
 
+    # Notify dashboard
+    publish(conversation.id, {
+        "type": "final",
+        "message": reply
+    })
 
-# MAIN DASHBOARD
+    publish(conversation.id, {
+        "type": "done"
+    })
+
+    return JsonResponse({
+        "reply": reply,
+        "conversation_id": conversation.id
+    })
+
+
 @staff_member_required
 def dashboard(request):
 
-    conversations = Conversation.objects.all().order_by('-created_at')
+    conversations = (
+        Conversation.objects
+        .select_related("user", "order")
+        .all()
+        .order_by("-created_at")
+    )
 
     context = {
-        'conversations': conversations,
+        "conversations": conversations
     }
 
     return render(
         request,
-        'support/dashboard.html',
+        "support/dashboard.html",
         context
     )
 
 
-# CONVERSATION DETAIL PAGE
 @staff_member_required
 def conversation_detail(request, conversation_id):
+
+    conversation = get_object_or_404(
+        Conversation.objects.select_related("user", "order"),
+        id=conversation_id
+    )
+
+    # Retrieve conversation messages
+    messages = (
+        conversation.messages
+        .all()
+        .order_by("created_at")
+    )
+
+    # IMPORTANT: Correct related name
+    agent_logs = (
+        conversation.agentlogs
+        .all()
+        .order_by("created_at")
+    )
+
+    context = {
+        "conversation": conversation,
+        "messages": messages,
+        "agent_logs": agent_logs
+    }
+
+    return render(
+        request,
+        "support/conversation_detail.html",
+        context
+    )
+
+
+@staff_member_required
+def conversation_stream(request, conversation_id):
 
     conversation = get_object_or_404(
         Conversation,
         id=conversation_id
     )
 
-    messages = conversation.messages.all().order_by('created_at')
-
-    agent_logs = conversation.agent_logs.all().order_by('created_at')
-
-    context = {
-        'conversation': conversation,
-        'messages': messages,
-        'agent_logs': agent_logs,
-    }
-
-    return render(
-        request,
-        'support/conversation_detail.html',
-        context
-    )
-
-
-# LIVE CONVERSATION STREAM
-@staff_member_required
-def conversation_stream(request, conversation_id):
-
     def event_stream():
 
-        q = subscribe(conversation_id)
+        q = subscribe(conversation.id)
 
         try:
-
             while True:
 
                 event = q.get()
@@ -157,8 +187,7 @@ def conversation_stream(request, conversation_id):
                     break
 
         finally:
-
-            unsubscribe(conversation_id, q)
+            unsubscribe(conversation.id, q)
 
     response = StreamingHttpResponse(
         event_stream(),
